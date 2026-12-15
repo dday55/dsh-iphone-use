@@ -37,9 +37,9 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-mcp-client": "^0.2.1-rc.3",
-    "@deepseek-ai/dsh-skill-filesystem": "^0.2.1-rc.3",
-    "@deepseek-ai/dsh-tools": "^0.2.1-rc.3"
+    "@deepseek-ai/dsh-mcp-client": "^0.2.1-rc.3 || ^0.3.0-rc.1",
+    "@deepseek-ai/dsh-skill-filesystem": "^0.2.1-rc.3 || ^0.3.0-rc.1",
+    "@deepseek-ai/dsh-tools": "^0.2.1-rc.3 || ^0.3.0-rc.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-mcp-client": {

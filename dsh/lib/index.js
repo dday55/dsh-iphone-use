@@ -49,6 +49,21 @@ async function disposeAll(children) {
 // activate without errors, but the agent's tool and skill catalogs never see
 // them (the scope is isolated).
 
+// Cordis 4.0.0-rc.12 (DSH 0.2.2-rc.2 and later) removed the `ctx.root` property:
+// the root context is keyed by `Symbol.for("cordis.root")` now, and reading the old
+// property throws "cannot get property \"root\" without inject". Keep both paths so
+// one build serves older and newer hosts.
+const ROOT_SYMBOL = Symbol.for("cordis.root");
+function rootContext(ctx) {
+  try {
+    const legacy = ctx.root;
+    if (legacy) return legacy;
+  } catch {
+    // Newer cordis: the property is gone on purpose.
+  }
+  return ctx[ROOT_SYMBOL] ?? ctx;
+}
+
 export async function apply(ctx, config = {}) {
   const timeout = Number.isInteger(config.toolCallTimeoutMs) ? config.toolCallTimeoutMs : 180000;
   const python = typeof config.python === "string" && config.python ? config.python : "python3";
@@ -74,7 +89,7 @@ export async function apply(ctx, config = {}) {
   async function mountChild(label, plugin, pluginConfig) {
     for (let attempt = 0; attempt < 16; attempt += 1) {
       try {
-        const child = await ctx.root.plugin(plugin, pluginConfig);
+        const child = await rootContext(ctx).plugin(plugin, pluginConfig);
         owned.push(child);
         return child;
       } catch (error) {
@@ -220,7 +235,7 @@ export async function apply(ctx, config = {}) {
   // the next activation dies with "tool already registered".
   let unregisterTool;
   try {
-    unregisterTool = ctx.root.tools.register(defineTool({
+    unregisterTool = rootContext(ctx).tools.register(defineTool({
       name: "iphone_preview",
       description:
         "Report the local live iPhone preview and return its URL. The sidebar Browser tab opens by itself once this Session actually calls any iPhone Use tool, so this is a status/URL helper rather than the trigger. It performs no phone action.",
