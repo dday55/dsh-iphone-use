@@ -57,3 +57,41 @@ def predicate(selector):
         escaped = literal(value)
         clauses.append(f"label CONTAINS '{escaped}'" if key == "label_contains" else f"{key} == '{escaped}'")
     return " AND ".join(clauses)
+
+
+def matches_selector(node, selector):
+    """Match one raw tree node against an exact-field selector.
+
+    Mirrors the predicate the /elements path would build (enabled, type with or
+    without the XCUI prefix, exact label/name/value, label_contains). Returns None
+    for a standalone predicate, which cannot be evaluated locally."""
+    if not isinstance(node, dict):
+        return False
+    for key in ("label", "label_contains", "name", "value", "type", "enabled"):
+        if key not in selector:
+            continue
+        if key == "label":
+            if node.get("label") != selector["label"]:
+                return False
+        elif key == "label_contains":
+            if selector["label_contains"] not in (node.get("label") or ""):
+                return False
+        elif key == "name":
+            # Omitted name repeats the label (the same convention compact_node uses).
+            if (node.get("name") or node.get("label")) != selector["name"]:
+                return False
+        elif key == "value":
+            if node.get("value") != selector["value"]:
+                return False
+        elif key == "type":
+            wanted = selector["type"]
+            if not wanted.startswith("XCUIElementType"):
+                wanted = "XCUIElementType" + wanted
+            if node.get("type") != wanted:
+                return False
+        elif key == "enabled":
+            wanted = selector["enabled"] is True or selector["enabled"] == "true"
+            actual = node.get("enabled") not in ("false", False)
+            if wanted != actual:
+                return False
+    return True

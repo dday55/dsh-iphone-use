@@ -15,7 +15,7 @@ from actions import contains_rect, default_region, swipe_points
 from constants import CANDIDATE_LIMIT, DEFAULT_MAX_NODES, VIEWPORT_TTL
 from observe import ObservationMixin
 from primitives import action_result, fail, finite, integer, stale
-from selector import predicate
+from selector import matches_selector, predicate
 from tree import compact_node, contains, parse_source, prune_nodes, tree_digest
 from wda_client import WDAError
 import wda_image
@@ -327,11 +327,33 @@ class PhoneController(ObservationMixin):
         if recovery.get("next_tool")=="pua_tap" and not typing and error.code!="occluded_target" and "tap_point" in error.details:recovery["next_arguments"]=dict(error.details["tap_point"])
         error.details["recovery"]=recovery
 
-    def find(self,selector,limit=10):
+    def find(self,selector,limit=10,include_invisible=False):
         integer(limit,"limit",1,30)
+        if not isinstance(include_invisible,bool):
+            fail("invalid_argument","include_invisible must be boolean.")
+        # WDA's /elements is linear in the number of matches: 61 matches measured
+        # ~10.5 s against ~0.2 s for one /source read. Exact-field selectors are
+        # therefore matched locally against the tree; only a standalone predicate,
+        # which cannot be evaluated without NSPredicate, goes to /elements.
+        if "predicate" not in selector:
+            nodes,_=self.tree(include_invisible=include_invisible)
+            matched=[(position,node) for position,node in enumerate(nodes) if matches_selector(node,selector)]
+            total=len(matched)
+            index=selector.get("index")
+            if index is not None:
+                chosen=[matched[index]] if index<total else []
+            else:
+                chosen=matched[:limit]
+            elements=[self.describe({"index":position,"rect":node["rect"],
+                                     **{key:node[key] for key in ("type","label","name","value","enabled","visible") if key in node}})
+                      for position,node in chosen]
+            return {"matches":total,"elements":elements,
+                    "truncated":total>min(limit,len(elements)) and index is None,
+                    "source":"tree","include_invisible":include_invisible}
         found=self.query(selector,limit)
         return {"matches":found["matches"],"elements":[self.describe(element) for element in found["elements"][:limit]],
-                "truncated":found["matches"]>min(limit,len(found["elements"])) and selector.get("index") is None}
+                "truncated":found["matches"]>min(limit,len(found["elements"])) and selector.get("index") is None,
+                "source":"wda"}
 
     def choose(self,found,viewport,editable):
         """Reduce several matches to the one a tap can only mean, or report the candidates."""
