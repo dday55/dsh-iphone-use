@@ -7,7 +7,7 @@
 技能是标准 `SKILL.md`，所以没有「移植」工作，只有三件事要做：把它们包成 DSH bundle、
 补上 Codex 独有的宿主行为、给出可验证的证据。
 
-实测环境：一台 iOS 真机（已签名 WDA）、DeepSeek Harness 0.2.1-rc.3。本文只记录宿主差异
+实测环境：一台 iOS 真机（已签名 WDA）、DeepSeek Harness 0.3.0-rc.2（兼容 0.2.1-rc.3 起的 0.2.x 与 0.3.x）。本文只记录宿主差异
 与可复现的方法，不含设备标识、Apple 团队与签名信息、账户、模型、本地路径或界面内容。
 
 ## 1. 实测结果
@@ -160,8 +160,13 @@ Codex 的预览是一个 MCP App：`assets/phone-screen.html` 用 postMessage �
 | `obslog.py` | 结构化 stderr（一行一个 JSON，不含选择器/输入内容/设备标识） |
 
 ```sh
-python3 -m unittest discover -s tests -p "test_*.py"   # 52 项，无需真机
+python3 -m unittest discover -s tests -p "test_*.py"   # 66 项，无需真机
+node --test tests/*.test.mjs                            # 14 项，JS 侧（Node 内置测试）
 ```
+
+JS 侧也补上了回归测试：`rootContext` 对新旧 cordis 的兼容、preview 服务的来源策略
+（`dsh-app:` 与 loopback 放行、公网 403）与 `/health` / `/client-report` / `/mark-used`
+行为、以及浏览器半按会话判定"已挂载"（桌面端 keepMounted 串会话的那个 bug）。
 
 本轮一并修掉的行为问题（都有对应测试）：
 
@@ -174,6 +179,18 @@ python3 -m unittest discover -s tests -p "test_*.py"   # 52 项，无需真机
 - **快照设置读一次**：`bounded_tree` 复用已读到的 WDA 默认值，重复调用少一次往返。
 - **截图只留交付的那份**：原生 PNG 先落在临时目录，转成 JPEG 后删除，`artifacts/` 不再
   每步同时囤 PNG 与 JPEG。
+- **`pua_find` 宽选择器不再乌龟**：WDA 的 `/elements` 与命中数线性相关（实测 61 命中
+  约 10.5s，而读整棵树约 0.2s）。精确字段选择器改为读一次 `/source` 后本地匹配
+  （`selector.matches_selector`），只有独立 `predicate` 表达式仍走 `/elements`；
+  新增 `include_invisible` 以保留查看不可见节点的能力。返回里多了 `source` 字段。
+
+### 3.3 DSH 0.3 兼容（cordis 4）
+
+DSH 0.2.2-rc.2 起带 cordis 4.0.0-rc.12：`ctx.root` 属性被移除，根上下文改由
+`Symbol.for("cordis.root")` 索引，直接读旧属性会抛 `cannot get property "root" without inject`。
+`dsh/lib/root-context.js` 的 `rootContext(ctx)` 先试旧路径、捕获异常后回退新符号，一份代码同时
+兼容 0.2.x 与 0.3.x；`package.json` 的 peer 范围相应改为 `^0.2.1-rc.3 || ^0.3.0-rc.1`
+（`engines.dsh` 一旦声明就会单独裁决，故仍走 peer 规则）。
 
 ## 4. 沙箱：只有 CLI 从受限终端启动时才会踩
 

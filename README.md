@@ -15,12 +15,22 @@ dsh plugin --profile <profile> add https://github.com/dday55/dsh-iphone-use.git
 `<profile>` 换成你在用的（headless / web / tui …）。桌面端在应用内 **Plugins** 页安装同一地址
 （`desktop` profile 由应用独占，CLI 不能写）。
 
-升级是卸载后重装（git 依赖锁在安装时的 commit，插件页没有更新按钮）：
+若本机访问 github 的 HTTPS 超时（安装时报 `connection to github.com timed out`），改用 SSH 地址：
+
+```sh
+dsh plugin --profile <profile> add git+ssh://git@github.com/dday55/dsh-iphone-use.git
+```
+
+升级是卸载后重装（git 依赖锁在安装时的 commit；第三方插件页没有更新按钮，只有官方按需插件才有
+Update）：
 
 ```sh
 dsh plugin --profile <profile> remove dsh-iphone-use
 dsh plugin --profile <profile> add https://github.com/dday55/dsh-iphone-use.git
 ```
+
+桌面端装/更新完要 **完全退出应用（⌘Q）再打开**（打包版没有刷新页面入口）。插件声明的 DSH
+兼容范围是 `^0.2.1-rc.3 || ^0.3.0-rc.1`。
 
 装好后得到：
 
@@ -70,12 +80,13 @@ USB 连接的 iPhone（信任此 Mac、开发者模式、安装期间解锁）�
 ```
 package.json                 # DSH bundle 清单：dsh.bundle.patch -> dsh/cordis.patch.yml
 dsh/lib/index.js             # 入口插件：挂 MCP 客户端 + 技能提供者 + 自动预览
+dsh/lib/root-context.js      # 根上下文：兼容 cordis 4 的 ctx.root 移除
 dsh/client.js                # 浏览器半：把预览标签放进右侧栏
 dsh/preview/                 # MCP App 补位宿主（iframe + ui/initialize + tools/call）
 dsh/skills/iphone-use-harness/SKILL.md
 vendor/iphone-use/           # 上游快照 + UPSTREAM.json（commit / 版本）
 tools/sync-upstream.py       # 更新快照或 --check
-tests/                       # 离线测试（不需要真机）
+tests/                       # 离线测试（不需要真机）：Python + Node
 ```
 
 `vendor/iphone-use/server/` 现在分成几层，纯逻辑不再混在执行流里：
@@ -102,6 +113,7 @@ python3 tools/sync-upstream.py --ref v0.3.17   # 或 --source <本地克隆>；-
 
 ```sh
 python3 -m unittest discover -s tests -p "test_*.py"
+node --test tests/*.test.mjs
 ```
 
 ## 已知限制
