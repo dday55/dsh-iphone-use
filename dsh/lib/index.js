@@ -15,6 +15,7 @@ import * as mcpClient from "@deepseek-ai/dsh-mcp-client";
 import * as skillFilesystem from "@deepseek-ai/dsh-skill-filesystem";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { createPreviewServer } from "../preview/server.mjs";
+import { rootContext } from "./root-context.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // <pkg>/dsh/lib/index.js -> <pkg>
@@ -48,21 +49,6 @@ async function disposeAll(children) {
 // Children mount on `ctx.root`: mounted on this plugin's own fiber they
 // activate without errors, but the agent's tool and skill catalogs never see
 // them (the scope is isolated).
-
-// Cordis 4.0.0-rc.12 (DSH 0.2.2-rc.2 and later) removed the `ctx.root` property:
-// the root context is keyed by `Symbol.for("cordis.root")` now, and reading the old
-// property throws "cannot get property \"root\" without inject". Keep both paths so
-// one build serves older and newer hosts.
-const ROOT_SYMBOL = Symbol.for("cordis.root");
-function rootContext(ctx) {
-  try {
-    const legacy = ctx.root;
-    if (legacy) return legacy;
-  } catch {
-    // Newer cordis: the property is gone on purpose.
-  }
-  return ctx[ROOT_SYMBOL] ?? ctx;
-}
 
 export async function apply(ctx, config = {}) {
   const timeout = Number.isInteger(config.toolCallTimeoutMs) ? config.toolCallTimeoutMs : 180000;

@@ -337,6 +337,8 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply;
     exports.inject = inject;
+    // Exposed for the offline tests: whether this Session already shows a preview.
+    exports.__previewTabMounted = previewTabMounted;
     return module.exports;
   },
 });
